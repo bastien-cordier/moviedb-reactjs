@@ -1,71 +1,76 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import React, { useRef } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
+import { Navigation } from "swiper";
 import "swiper/css";
+import MovieCard, { MovieCardSkeleton } from "./MovieCard.js";
+import { sectionNumber } from "./Header.js";
 
-function formatDate(dateString) {
-  const date = new Date(dateString);
-  const options = { month: "numeric", year: "numeric" };
-  const monthYear = date.toLocaleDateString("fr-FR", options);
-  return monthYear;
+const ARROW = "btn-square [&.swiper-button-disabled]:pointer-events-none [&.swiper-button-disabled]:opacity-25";
+
+export default function MovieSection({ slug, title, items }) {
+  const prevRef = useRef(null);
+  const nextRef = useRef(null);
+
+  const results = (items?.results ?? []).filter((item) => item.media_type !== "person");
+  if (!results.length) return null;
+
+  return (
+    <section id={slug} className="relative scroll-mt-24 pt-10 md:pt-14">
+      <header className="flex items-end justify-between gap-6 px-5 md:px-12">
+        <div className="flex items-baseline gap-4">
+          <span className="font-mono text-xs text-marquee">{sectionNumber(slug)}</span>
+          <h2 className="font-serif text-3xl leading-none text-cream md:text-[2.75rem]">{title}</h2>
+        </div>
+
+        <div className="flex items-center gap-5">
+          <span className="label hidden sm:inline">{results.length} titres</span>
+          <div className="hidden gap-2 md:flex">
+            <button ref={prevRef} type="button" aria-label={`${title} : précédents`} className={ARROW}>
+              <span aria-hidden="true">←</span>
+            </button>
+            <button ref={nextRef} type="button" aria-label={`${title} : suivants`} className={ARROW}>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <Swiper
+        modules={[Navigation]}
+        slidesPerView="auto"
+        spaceBetween={16}
+        slidesOffsetBefore={20}
+        slidesOffsetAfter={20}
+        breakpoints={{
+          768: { spaceBetween: 24, slidesOffsetBefore: 48, slidesOffsetAfter: 48 },
+        }}
+        grabCursor
+        navigation={{ prevEl: prevRef.current, nextEl: nextRef.current }}
+        onBeforeInit={(swiper) => {
+          swiper.params.navigation.prevEl = prevRef.current;
+          swiper.params.navigation.nextEl = nextRef.current;
+        }}
+        className="!pb-2 !pt-7"
+      >
+        {results.map((item) => (
+          <SwiperSlide key={item.id}>
+            <MovieCard item={item} />
+          </SwiperSlide>
+        ))}
+      </Swiper>
+    </section>
+  );
 }
 
-export default function MovieSection({ title, items }) {
+export function MovieSectionSkeleton() {
   return (
-    <div className="my-2 mx-5">
-      <h2 className="text-white font-bold text-3xl">{title}.</h2>
-      <Swiper
-        slidesPerView={"auto"}
-        grabCursor={true}
-        loop={true}
-        className="mySwiper"
-      >
-        {items.results &&
-          items.results.map((item, idx) => (
-            <SwiperSlide
-              className="inline-block scale-90 duration-200"
-              key={idx}
-            >
-              <Link to={`${item.id}`}>
-                <div class="w-56 mx-auto bg-white rounded-xl shadow-md overflow-hidden">
-                  <img
-                    class="h-auto w-56 object-cover"
-                    src={`https://image.tmdb.org/t/p/original/${item.poster_path}`}
-                    alt="Movie poster"
-                  />
-                  <div class="p-4">
-                    <h2
-                      class="block mt-1 text-lg leading-tight font-medium text-black overflow-hidden whitespace-nowrap"
-                      style={{ textOverflow: "ellipsis" }}
-                    >
-                      {item.original_title}
-                    </h2>
-                    <div class="mt-2">
-                      <span class="text-gray-500">Release date:</span>
-                      <span class="ml-2 text-black">
-                        {formatDate(item.release_date)}
-                      </span>
-                    </div>
-                    <div class="mt-1 flex">
-                      <span class="text-gray-500">Votes :</span>
-                      <span class="ml-2 text-green-400 flex">
-                        {item.vote_average}{" "}
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 24 24"
-                          fill="rgb(74 222 128 / var(--tw-text-opacity))"
-                          className="w-6 h-6 ml-1"
-                        >
-                          <path d="M7.493 18.75c-.425 0-.82-.236-.975-.632A7.48 7.48 0 016 15.375c0-1.75.599-3.358 1.602-4.634.151-.192.373-.309.6-.397.473-.183.89-.514 1.212-.924a9.042 9.042 0 012.861-2.4c.723-.384 1.35-.956 1.653-1.715a4.498 4.498 0 00.322-1.672V3a.75.75 0 01.75-.75 2.25 2.25 0 012.25 2.25c0 1.152-.26 2.243-.723 3.218-.266.558.107 1.282.725 1.282h3.126c1.026 0 1.945.694 2.054 1.715.045.422.068.85.068 1.285a11.95 11.95 0 01-2.649 7.521c-.388.482-.987.729-1.605.729H14.23c-.483 0-.964-.078-1.423-.23l-3.114-1.04a4.501 4.501 0 00-1.423-.23h-.777zM2.331 10.977a11.969 11.969 0 00-.831 4.398 12 12 0 00.52 3.507c.26.85 1.084 1.368 1.973 1.368H4.9c.445 0 .72-.498.523-.898a8.963 8.963 0 01-.924-3.977c0-1.708.476-3.305 1.302-4.666.245-.403-.028-.959-.5-.959H4.25c-.832 0-1.612.453-1.918 1.227z" />
-                        </svg>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            </SwiperSlide>
-          ))}
-      </Swiper>
-    </div>
+    <section className="pt-10 md:pt-14">
+      <div className="mx-5 h-9 w-56 animate-pulse bg-night-800 md:mx-12" />
+      <div className="flex gap-4 overflow-hidden px-5 pt-7 md:gap-6 md:px-12">
+        {Array.from({ length: 8 }, (_, i) => (
+          <MovieCardSkeleton key={i} />
+        ))}
+      </div>
+    </section>
   );
 }

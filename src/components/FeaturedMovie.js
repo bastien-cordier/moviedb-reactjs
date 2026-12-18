@@ -1,76 +1,120 @@
 import React from "react";
-import "./FeaturedMovie.scss";
+import { Link } from "react-router-dom";
+import ScoreBadge from "./ScoreBadge.js";
+import MetaList from "./MetaList.js";
+import { tmdbImage, getYear, formatRuntime, formatScore } from "../utils/format.js";
 
-function formatDate(dateString) {
-  const date = new Date(dateString);
-  const options = { month: "long", year: "numeric" };
-  const monthYear = date.toLocaleDateString("fr-FR", options);
-  return monthYear;
-}
+const today = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 
-function FeaturedMovie({ films }) {
-  let genres = [];
-  for (let genre of films.genres) {
-    genres.push(genre.name);
-  }
-  console.log(films);
+// Le hero fait au moins la hauteur de l'écran, mais garde toujours un vrai espace
+// sous le header (pt-*) : sur un écran peu haut, c'est la section qui s'allonge.
+const HERO_LAYOUT =
+  "relative isolate flex min-h-[max(640px,92vh)] flex-col justify-end overflow-hidden px-5 pb-40 pt-36 md:px-12 md:pb-52 md:pt-48";
+
+export default function FeaturedMovie({ movie, onShuffle, isShuffling }) {
+  const genres = (movie.genres ?? []).slice(0, 2).map((g) => g.name);
+  const year = getYear(movie.release_date);
+  const runtime = formatRuntime(movie.runtime);
+  const titleSize =
+    movie.title.length > 28 ? "text-[clamp(2.75rem,5.5vw,5.75rem)]" : "text-[clamp(3.5rem,8.5vw,8.5rem)]";
 
   return (
-    <section
-      className="h-screen bg-cover bg-center"
-      style={{
-        backgroundImage: `url(https://image.tmdb.org/t/p/original${films.backdrop_path})`,
-      }}
-    >
-      <div className="w-full h-full bg-gradient-to-t from-slate-700 to-transparent">
-        <div className="w-full h-full flex flex-col justify-end pl-8 pb-24 pt-16 bg-gradient-to-r from-slate-700 to-transparent">
-          <div className="text-4xl sm:text-6xl text-white font-bold">
-            {films.title}
-          </div>
-          <div className="text-md sm:text-lg font-bold mt-4 text-white">
-            <div className="flex mr-4">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="rgb(74 222 128 / var(--tw-text-opacity))"
-                class="w-6 h-6 mr-1"
-              >
-                <path d="M7.493 18.75c-.425 0-.82-.236-.975-.632A7.48 7.48 0 016 15.375c0-1.75.599-3.358 1.602-4.634.151-.192.373-.309.6-.397.473-.183.89-.514 1.212-.924a9.042 9.042 0 012.861-2.4c.723-.384 1.35-.956 1.653-1.715a4.498 4.498 0 00.322-1.672V3a.75.75 0 01.75-.75 2.25 2.25 0 012.25 2.25c0 1.152-.26 2.243-.723 3.218-.266.558.107 1.282.725 1.282h3.126c1.026 0 1.945.694 2.054 1.715.045.422.068.85.068 1.285a11.95 11.95 0 01-2.649 7.521c-.388.482-.987.729-1.605.729H14.23c-.483 0-.964-.078-1.423-.23l-3.114-1.04a4.501 4.501 0 00-1.423-.23h-.777zM2.331 10.977a11.969 11.969 0 00-.831 4.398 12 12 0 00.52 3.507c.26.85 1.084 1.368 1.973 1.368H4.9c.445 0 .72-.498.523-.898a8.963 8.963 0 01-.924-3.977c0-1.708.476-3.305 1.302-4.666.245-.403-.028-.959-.5-.959H4.25c-.832 0-1.612.453-1.918 1.227z" />
-              </svg>
-              <span className="text-green-400">
-                {films.vote_average.toFixed(2)}
-              </span>
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                class="w-6 h-6 ml-6 mr-1"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M6.75 2.25A.75.75 0 017.5 3v1.5h9V3A.75.75 0 0118 3v1.5h.75a3 3 0 013 3v11.25a3 3 0 01-3 3H5.25a3 3 0 01-3-3V7.5a3 3 0 013-3H6V3a.75.75 0 01.75-.75zm13.5 9a1.5 1.5 0 00-1.5-1.5H5.25a1.5 1.5 0 00-1.5 1.5v7.5a1.5 1.5 0 001.5 1.5h13.5a1.5 1.5 0 001.5-1.5v-7.5z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              <span className="capitalize">
-                {formatDate(films.release_date)}.
-              </span>
-            </div>
-          </div>
-          <div
-            className="text-md sm:text-xl mt-4 text-gray-200 overflow-hidden block line-clamp-3 block-orientation-vertical"
-            style={{ maxWidth: "70%" }}
+    <section className={HERO_LAYOUT}>
+      {movie.backdrop_path && (
+        <img
+          src={tmdbImage(movie.backdrop_path)}
+          alt=""
+          className="absolute inset-0 -z-10 h-full w-full object-cover object-top motion-safe:animate-slow-zoom"
+        />
+      )}
+      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-night-950 via-night-950/75 to-night-950/10" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-night-950 via-night-950/20 to-night-950/60" />
+
+      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-end xl:gap-24">
+        <div className="max-w-4xl">
+          <p className="label motion-safe:animate-fade-up">
+            <span className="text-marquee">Séance du jour</span>
+            <span className="mx-3 text-cream-faint">—</span>
+            {today}
+          </p>
+
+          <h1
+            className={`mt-6 font-serif leading-[0.88] tracking-[-0.02em] text-cream [text-wrap:balance] motion-safe:animate-fade-up motion-safe:[animation-delay:80ms] ${titleSize}`}
           >
-            {films.overview}
-          </div>
-          <div className="mt-4 text-md sm:text-xl text-gray-200">
-            <span className="font-bold">Genres&nbsp;:</span> {genres.join(", ")}
-            .
+            {movie.title}
+          </h1>
+
+          {movie.tagline && (
+            <p className="mt-5 max-w-2xl font-serif text-2xl italic text-cream-dim motion-safe:animate-fade-up motion-safe:[animation-delay:140ms] md:text-3xl">
+              {movie.tagline}
+            </p>
+          )}
+
+          {/* Sur petit écran, la fiche technique devient une ligne de métadonnées. */}
+          <MetaList
+            className="mt-6 lg:hidden"
+            items={[<ScoreBadge value={movie.vote_average} />, year, runtime, genres[0]]}
+          />
+
+          {movie.overview && (
+            <p className="mt-8 line-clamp-3 max-w-xl leading-relaxed text-cream-dim motion-safe:animate-fade-up motion-safe:[animation-delay:200ms] md:text-lg">
+              {movie.overview}
+            </p>
+          )}
+
+          <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-5 motion-safe:animate-fade-up motion-safe:[animation-delay:260ms]">
+            <Link to={`/${movie.id}`} className="btn-solid">
+              Voir la fiche
+              <span aria-hidden="true">→</span>
+            </Link>
+            {onShuffle && (
+              <button type="button" onClick={onShuffle} disabled={isShuffling} className="btn-link">
+                <span aria-hidden="true" className={`inline-block ${isShuffling ? "animate-spin" : ""}`}>
+                  ↻
+                </span>
+                Autre séance
+              </button>
+            )}
           </div>
         </div>
+
+        <dl className="hidden border-t border-cream/20 motion-safe:animate-fade-up motion-safe:[animation-delay:320ms] lg:block">
+          {[
+            ["Note", movie.vote_average > 0 && (
+              <>
+                <span className="text-marquee">★</span> {formatScore(movie.vote_average)}
+                <span className="text-cream-mute"> /10</span>
+              </>
+            )],
+            ["Année", year],
+            ["Durée", runtime],
+            ["Genre", genres.join(", ")],
+          ]
+            .filter(([, value]) => value)
+            .map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-6 border-b border-cream/10 py-3.5">
+                <dt className="label">{label}</dt>
+                <dd className="text-right font-mono text-sm text-cream">{value}</dd>
+              </div>
+            ))}
+        </dl>
       </div>
     </section>
   );
 }
 
-export default FeaturedMovie;
+export function FeaturedMovieSkeleton() {
+  return (
+    <section className={`${HERO_LAYOUT} bg-night-900`}>
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-night-950 to-transparent" />
+      <div className="animate-pulse">
+        <div className="h-3 w-56 bg-night-700" />
+        <div className="mt-8 h-24 w-full max-w-2xl bg-night-700" />
+        <div className="mt-6 h-6 w-80 bg-night-800" />
+        <div className="mt-10 h-4 w-full max-w-xl bg-night-800" />
+        <div className="mt-3 h-4 w-full max-w-md bg-night-800" />
+        <div className="mt-10 h-12 w-44 bg-night-700" />
+      </div>
+    </section>
+  );
+}

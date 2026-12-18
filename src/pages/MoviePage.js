@@ -1,112 +1,267 @@
-import React, { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
-import axios from "axios";
-import { API_KEY } from "../ApiMovie.js";
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-function formatDate(dateString) {
-  const date = new Date(dateString);
-  const options = { month: "long", year: "numeric" };
-  const monthYear = date.toLocaleDateString("fr-FR", options);
-  return monthYear;
+import ApiMovie from "../ApiMovie.js";
+import {
+  tmdbImage,
+  getYear,
+  formatRuntime,
+  formatLongDate,
+  formatMoney,
+  formatCount,
+  formatLanguage,
+  formatScore,
+} from "../utils/format.js";
+
+const STATUS_LABELS = {
+  Released: "Sorti",
+  "Post Production": "Post-production",
+  "In Production": "En production",
+  Planned: "Annoncé",
+  Rumored: "Rumeur",
+  Canceled: "Annulé",
+  "Returning Series": "En cours",
+  Ended: "Terminée",
+  Pilot: "Pilote",
+};
+
+function SectionLabel({ children }) {
+  return (
+    <h2 className="label flex items-center gap-4">
+      {children}
+      <span className="h-px flex-1 bg-cream/10" aria-hidden="true" />
+    </h2>
+  );
 }
 
 export default function MoviePage() {
+  const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const type = searchParams.get("type") === "tv" ? "tv" : "movie";
+  const navigate = useNavigate();
+
   const [movie, setMovie] = useState(null);
-  let { id } = useParams();
+  const [status, setStatus] = useState("loading");
 
   useEffect(() => {
-    const fetchMovie = async () => {
-      try {
-        const response = await axios.get(
-          `https://api.themoviedb.org/3/movie/${id}?api_key=${API_KEY}&language=fr-FR`
-        );
-        setMovie(response.data);
-        console.log(response.data);
-      } catch (error) {
+    let cancelled = false;
+    setStatus("loading");
+    ApiMovie.getyMovieInfo(id, type)
+      .then((data) => {
+        if (cancelled) return;
+        setMovie(data);
+        setStatus("ready");
+      })
+      .catch((error) => {
         console.error(error);
-      }
+        if (!cancelled) setStatus("error");
+      });
+    return () => {
+      cancelled = true;
     };
-    fetchMovie();
-  }, [id]);
+  }, [id, type]);
+
+  // Retour arrière dans l'app si possible, sinon vers l'accueil (arrivée directe sur la fiche).
+  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/"));
+
+  if (status === "loading") return <MoviePageSkeleton />;
+  if (status === "error" || !movie?.id) return <MovieNotFound />;
+
+  const isTv = type === "tv";
+  const title = movie.title || movie.name;
+  const originalTitle = movie.original_title || movie.original_name;
+  const date = movie.release_date || movie.first_air_date;
+  const runtime = movie.runtime || movie.episode_run_time?.[0];
+  const genres = (movie.genres ?? []).map((g) => g.name);
+  const companies = movie.production_companies ?? [];
+
+  const details = [
+    [isTv ? "Première diffusion" : "Sortie", formatLongDate(date)],
+    ["Durée", formatRuntime(runtime)],
+    isTv && ["Saisons", movie.number_of_seasons],
+    isTv && ["Épisodes", movie.number_of_episodes],
+    ["Langue originale", formatLanguage(movie.original_language)],
+    ["Statut", STATUS_LABELS[movie.status] ?? movie.status],
+    ["Budget", formatMoney(movie.budget)],
+    ["Recettes", formatMoney(movie.revenue)],
+  ].filter((entry) => entry && entry[1]);
+
+  const titleSize = title.length > 28 ? "text-[clamp(2.75rem,5vw,4.75rem)]" : "text-[clamp(3.25rem,7vw,6.75rem)]";
 
   return (
-    <>
-      {movie ? (
-        <section
-          style={{
-            backgroundImage: `url(https://image.tmdb.org/t/p/original${movie.backdrop_path})`,
-          }}
-          className="h-screen bg-cover flex justify-center"
+    <main className="relative isolate min-h-screen overflow-hidden">
+      {/* Fond : backdrop estompé qui se fond dans la page */}
+      <div className="absolute inset-x-0 top-0 -z-10 h-[75vh]">
+        {movie.backdrop_path && (
+          <img
+            src={tmdbImage(movie.backdrop_path)}
+            alt=""
+            className="h-full w-full object-cover object-top opacity-40 motion-safe:animate-fade-in"
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/70 to-night-950/30" />
+        <div className="absolute inset-0 bg-gradient-to-r from-night-950/90 via-night-950/30 to-transparent" />
+      </div>
+
+      <div className="mx-auto max-w-6xl px-5 pb-28 pt-28 md:px-12 md:pt-36">
+        <button
+          type="button"
+          onClick={goBack}
+          className="btn group text-cream-mute hover:text-cream"
         >
-          <div className="h-5/6 md:h-3/5 bg-slate-800 flex flex-col md:flex-row w-11/12 md:w-3/4 overflow-hidden px-10 rounded-xl mx-auto my-auto">
-            <div className="md:w-1/3 flex items-center justify-center p-1 mt-3 md:mt-0">
+          <span aria-hidden="true" className="transition-transform group-hover:-translate-x-1">
+            ←
+          </span>
+          Retour
+        </button>
+
+        <div className="mt-12 grid gap-12 md:grid-cols-[16rem_1fr] lg:grid-cols-[19rem_1fr] lg:gap-20">
+          {/* Colonne gauche : affiche encadrée + note */}
+          <aside className="flex items-end gap-8 motion-safe:animate-fade-up md:block">
+            {movie.poster_path ? (
               <img
-                className="object-cover rounded-lg w-56 md:w-80"
-                src={`https://image.tmdb.org/t/p/original/${movie.poster_path}`}
-                alt=""
+                src={tmdbImage(movie.poster_path, "w500")}
+                alt={`Affiche de ${title}`}
+                className="w-36 shrink-0 shadow-2xl shadow-black/60 outline outline-1 outline-offset-[6px] outline-cream/20 sm:w-44 md:w-full"
               />
-            </div>
-            <div className="md:w-2/3 ml-0 md:ml-10 flex flex-col justify-center">
-              <h3 className="mb-2 text-3xl md:text-5xl mt-5 md:mt-0 font-bold text-white">
-                {movie.title}
-              </h3>
-              <div className="text-md sm:text-lg font-bold mt-4 text-white">
-                <div className="flex mr-4">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="rgb(74 222 128 / var(--tw-text-opacity))"
-                    class="w-6 h-6 mr-1"
-                  >
-                    <path d="M7.493 18.75c-.425 0-.82-.236-.975-.632A7.48 7.48 0 016 15.375c0-1.75.599-3.358 1.602-4.634.151-.192.373-.309.6-.397.473-.183.89-.514 1.212-.924a9.042 9.042 0 012.861-2.4c.723-.384 1.35-.956 1.653-1.715a4.498 4.498 0 00.322-1.672V3a.75.75 0 01.75-.75 2.25 2.25 0 012.25 2.25c0 1.152-.26 2.243-.723 3.218-.266.558.107 1.282.725 1.282h3.126c1.026 0 1.945.694 2.054 1.715.045.422.068.85.068 1.285a11.95 11.95 0 01-2.649 7.521c-.388.482-.987.729-1.605.729H14.23c-.483 0-.964-.078-1.423-.23l-3.114-1.04a4.501 4.501 0 00-1.423-.23h-.777zM2.331 10.977a11.969 11.969 0 00-.831 4.398 12 12 0 00.52 3.507c.26.85 1.084 1.368 1.973 1.368H4.9c.445 0 .72-.498.523-.898a8.963 8.963 0 01-.924-3.977c0-1.708.476-3.305 1.302-4.666.245-.403-.028-.959-.5-.959H4.25c-.832 0-1.612.453-1.918 1.227z" />
-                  </svg>
-                  <span className="text-green-400">
-                    {movie.vote_average.toFixed(2)}
-                  </span>
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    class="w-6 h-6 ml-6 mr-1"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M6.75 2.25A.75.75 0 017.5 3v1.5h9V3A.75.75 0 0118 3v1.5h.75a3 3 0 013 3v11.25a3 3 0 01-3 3H5.25a3 3 0 01-3-3V7.5a3 3 0 013-3H6V3a.75.75 0 01.75-.75zm13.5 9a1.5 1.5 0 00-1.5-1.5H5.25a1.5 1.5 0 00-1.5 1.5v7.5a1.5 1.5 0 001.5 1.5h13.5a1.5 1.5 0 001.5-1.5v-7.5z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  <span className="capitalize">
-                    {formatDate(movie.release_date)}.
-                  </span>
-                </div>
+            ) : (
+              <div className="grid aspect-[2/3] w-36 shrink-0 place-items-center bg-night-800 p-6 text-center font-serif text-2xl text-cream-mute sm:w-44 md:w-full">
+                {title}
               </div>
-              <p className="mt-4 md:mt-5 font-normal text-white line-clamp-6 block-orientation-vertical">
-                {movie.overview}
-              </p>
-              <div className="mt-4 text-md sm:text-xl text-gray-200">
-                <span className="font-bold">Genres&nbsp;:</span>{" "}
-                {movie.genres.map((genre) => genre.name).join(", ")}.
+            )}
+
+            {movie.vote_average > 0 && (
+              <div className="md:mt-10">
+                <p className="label">Note du public</p>
+                <p className="mt-2 flex items-baseline gap-2">
+                  <span className="font-serif text-7xl leading-none text-cream">{formatScore(movie.vote_average)}</span>
+                  <span className="font-mono text-sm text-cream-mute">/10</span>
+                </p>
+                <p className="label mt-2 !text-[10px]">
+                  <span className="text-marquee">★</span> {formatCount(movie.vote_count)} votes
+                </p>
               </div>
-              <div className="mt-4 text-md sm:text-xl text-gray-200 flex">
-                <span className="font-bold mr-3">Production&nbsp;:</span>{" "}
-                {movie.production_companies.map((prod) => (
-                  <div key={prod.id} className="flex items-center">
-                    {prod.logo_path && (
-                      <img
-                        className="w-24 mr-2"
-                        src={`https://image.tmdb.org/t/p/original${prod.logo_path}`}
-                        alt={`${prod.name} logo`}
-                      />
-                    )}
-                  </div>
+            )}
+          </aside>
+
+          {/* Colonne droite : infos */}
+          <div className="min-w-0 motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
+            {genres.length > 0 && (
+              <p className="label text-marquee">{genres.join(" / ")}</p>
+            )}
+
+            <h1 className={`mt-5 font-serif leading-[0.9] tracking-[-0.02em] text-cream [text-wrap:balance] ${titleSize}`}>
+              {title}
+            </h1>
+
+            <div className="label mt-5 flex flex-wrap gap-x-3 gap-y-1">
+              {[getYear(date), formatRuntime(runtime), isTv && "Série"]
+                .filter(Boolean)
+                .map((item, idx) => (
+                  <span key={idx}>
+                    {idx > 0 && <span className="mr-3 text-cream-faint">/</span>}
+                    {item}
+                  </span>
                 ))}
-              </div>
+              {originalTitle && originalTitle !== title && (
+                <span>
+                  <span className="mr-3 text-cream-faint">/</span>
+                  Titre original : <span className="normal-case tracking-normal text-cream-dim">{originalTitle}</span>
+                </span>
+              )}
+            </div>
+
+            {movie.tagline && (
+              <p className="mt-8 font-serif text-2xl italic text-cream-dim md:text-3xl">« {movie.tagline} »</p>
+            )}
+
+            {movie.overview && (
+              <section className="mt-14">
+                <SectionLabel>Synopsis</SectionLabel>
+                {/* Lettrine, comme dans un programme imprimé. */}
+                <p className="mt-6 max-w-prose text-base leading-relaxed text-cream-dim first-letter:float-left first-letter:mr-3 first-letter:mt-1 first-letter:font-serif first-letter:text-[4.25rem] first-letter:leading-[0.75] first-letter:text-marquee md:text-lg">
+                  {movie.overview}
+                </p>
+              </section>
+            )}
+
+            {details.length > 0 && (
+              <section className="mt-14">
+                <SectionLabel>Fiche technique</SectionLabel>
+                <dl className="mt-6 grid gap-x-12 gap-y-4 sm:grid-cols-2">
+                  {details.map(([label, value]) => (
+                    <div key={label} className="flex items-baseline gap-3">
+                      <dt className="label shrink-0">{label}</dt>
+                      <span className="min-w-[1.5rem] flex-1 border-b border-dotted border-cream/25" aria-hidden="true" />
+                      <dd className="text-right text-sm text-cream">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+
+            {companies.length > 0 && (
+              <section className="mt-14">
+                <SectionLabel>Production</SectionLabel>
+                <ul className="mt-6 flex flex-wrap items-center gap-x-10 gap-y-6">
+                  {companies.map((company) => (
+                    <li key={company.id} title={company.name}>
+                      {company.logo_path ? (
+                        <img
+                          src={tmdbImage(company.logo_path, "w185")}
+                          alt={company.name}
+                          // Logos passés en crème pour rester lisibles et homogènes sur fond sombre.
+                          className="h-7 max-w-[120px] object-contain opacity-60 brightness-0 invert sepia-[.25] transition-opacity hover:opacity-100"
+                        />
+                      ) : (
+                        <span className="text-sm text-cream-mute">{company.name}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function MoviePageSkeleton() {
+  return (
+    <main className="min-h-screen">
+      <div className="mx-auto max-w-6xl animate-pulse px-5 pb-28 pt-28 md:px-12 md:pt-36">
+        <div className="h-3 w-20 bg-night-800" />
+        <div className="mt-12 grid gap-12 md:grid-cols-[16rem_1fr] lg:grid-cols-[19rem_1fr] lg:gap-20">
+          <div className="aspect-[2/3] w-36 bg-night-800 sm:w-44 md:w-full" />
+          <div>
+            <div className="h-3 w-40 bg-night-800" />
+            <div className="mt-6 h-20 w-3/4 bg-night-700" />
+            <div className="mt-6 h-3 w-56 bg-night-800" />
+            <div className="mt-14 space-y-3">
+              <div className="h-4 w-full bg-night-800" />
+              <div className="h-4 w-11/12 bg-night-800" />
+              <div className="h-4 w-4/5 bg-night-800" />
             </div>
           </div>
-        </section>
-      ) : (
-        <p>Loading...</p>
-      )}
-    </>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function MovieNotFound() {
+  return (
+    <main className="grid min-h-screen place-items-center px-5 text-center">
+      <div>
+        <p className="label text-marquee">Introuvable</p>
+        <h1 className="mt-5 font-serif text-5xl text-cream md:text-6xl">Ce titre n'est pas à l'affiche.</h1>
+        <p className="mt-4 text-cream-mute">Il a peut-être été retiré de TMDB, ou le lien est incorrect.</p>
+        <Link to="/" className="btn-solid mt-10">
+          Retour à l'accueil
+        </Link>
+      </div>
+    </main>
   );
 }

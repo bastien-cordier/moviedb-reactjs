@@ -2,15 +2,77 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
-    "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-night-950 font-sans text-cream-dim antialiased;
+    margin: 0;
+  }
+
+  /* Grain de pellicule, très discret, sur toute l'interface. */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+    opacity: 0.07;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  ::selection {
+    @apply bg-marquee text-night-950;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-night-950;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply border-2 border-solid border-night-950 bg-night-700;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-night-600;
+  }
 }
 
+@layer components {
+  /* Petites capitales en mono : la voix « fiche technique » de l'interface. */
+  .label {
+    @apply font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-cream-mute;
+  }
+
+  .btn {
+    @apply inline-flex items-center gap-3 font-mono text-xs font-medium uppercase tracking-[0.18em] transition duration-200;
+    @apply focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-marquee;
+    @apply disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-solid {
+    @apply btn bg-cream px-6 py-4 text-night-950 hover:bg-marquee;
+  }
+
+  .btn-link {
+    @apply btn border-b border-cream/30 pb-1.5 text-cream hover:border-marquee hover:text-marquee;
+  }
+
+  .btn-square {
+    @apply grid h-9 w-9 place-items-center border border-cream/20 text-cream transition-colors duration-200;
+    @apply hover:border-cream hover:bg-cream hover:text-night-950;
+    @apply focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-marquee;
+  }
+}
+
+/* Swiper calcule la largeur des slides à partir de leur contenu (slidesPerView="auto"). */
 .swiper-slide {
   width: auto !important;
 }
